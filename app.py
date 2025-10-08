@@ -587,10 +587,10 @@ def migrate_database():
             with db.engine.connect() as conn:
                 conn.execute(db.text('ALTER TABLE user ADD COLUMN email VARCHAR(150)'))
                 conn.commit()
-            print("✓ Added email column to user table")
+            print("Added email column to user table")
         except Exception as e:
             if "duplicate column name" in str(e).lower():
-                print("✓ Email column already exists")
+                print("Email column already exists")
             else:
                 print(f"Note: {e}")
         
@@ -599,10 +599,10 @@ def migrate_database():
             with db.engine.connect() as conn:
                 conn.execute(db.text('ALTER TABLE showtime ADD COLUMN theatre_id INTEGER'))
                 conn.commit()
-            print("✓ Added theatre_id column to showtime table")
+            print("Added theatre_id column to showtime table")
         except Exception as e:
             if "duplicate column name" in str(e).lower():
-                print("✓ Theatre_id column already exists")
+                print("Theatre_id column already exists")
             else:
                 print(f"Note: {e}")
         
@@ -708,8 +708,8 @@ if __name__ == '__main__':
                     db.session.add(showtime)
         db.session.commit()
         
-        print("🎬 CineBook is ready!")
-        print("📧 Gmail authentication enabled")
-        print("🗄️  Database viewable in DB Browser for SQLite at: instance/database.db")
+        print("CineBook is ready!")
+        print("Gmail authentication enabled")
+        print("Database viewable in DB Browser for SQLite at: instance/database.db")
     
     app.run(debug=True)

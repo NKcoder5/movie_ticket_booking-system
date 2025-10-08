@@ -1,114 +1,579 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h2 class="mb-3">Book Seats for <span class="text-info">{{ showtime.movie.title }}</span></h2>
-<p><strong>Date:</strong> {{ showtime.show_date }} | <strong>Time:</strong> {{ showtime.show_time }} | <strong>Screen:</strong> {{ showtime.screen }}</p>
-<div class="bg-dark rounded-3 p-4 shadow-sm mb-4">
-    <form method="POST">
-        <div class="d-flex justify-content-center mb-3">
-            <div class="legend me-4"><span class="seat available"></span> Available</div>
-            <div class="legend me-4"><span class="seat selected"></span> Selected</div>
-            <div class="legend"><span class="seat booked"></span> Booked</div>
-        </div>
-        <div class="cinema-seats mx-auto mb-4" style="max-width:420px;">
-            {% set seats_per_row = 8 %}
-            {% for row in range(0, seat_numbers|length, seats_per_row) %}
-            <div class="d-flex justify-content-center mb-2">
-                {% for col in range(seats_per_row) %}
-                    {% set idx = row + col %}
-                    {% if idx < seat_numbers|length %}
-                        {% set seat = seat_numbers[idx] %}
-                        <div class="seat-wrap">
-                            <input type="checkbox" name="seats" id="seat{{ seat }}" value="{{ seat }}"
-                                class="seat-checkbox"
-                                {% if seat in booked %}disabled checked{% endif %}>
-                            <label class="seat-label seat {% if seat in booked %}booked{% endif %}" for="seat{{ seat }}">{{ seat }}</label>
-                        </div>
-                    {% endif %}
-                {% endfor %}
+<!-- Movie Info Header -->
+<div class="booking-header glass-card p-4 mb-4 rounded-4">
+    <div class="row align-items-center">
+        <div class="col-md-8">
+            <h2 class="text-white mb-2" style="font-family: 'Orbitron', sans-serif;">
+                <i class="fas fa-ticket-alt text-warning me-2"></i>
+                Select Your Seats
+            </h2>
+            <h4 class="text-gradient mb-3">{{ showtime.movie.title }}</h4>
+            <div class="booking-details">
+                <span class="badge booking-detail-badge me-3">
+                    <i class="fas fa-calendar me-1"></i>{{ showtime.show_date }}
+                </span>
+                <span class="badge booking-detail-badge me-3">
+                    <i class="fas fa-clock me-1"></i>{{ showtime.show_time }}
+                </span>
+                <span class="badge booking-detail-badge">
+                    <i class="fas fa-tv me-1"></i>Screen {{ showtime.screen }}
+                </span>
             </div>
-            {% endfor %}
         </div>
-        <button type="submit" class="btn btn-gradient px-4 py-2">Book Selected Seats</button>
-        <a href="{{ url_for('movie_details', movie_id=showtime.movie_id) }}" class="btn btn-outline-light ms-2">Back</a>
+        <div class="col-md-4 text-end">
+            <div class="price-summary">
+                <div class="selected-count text-white">
+                    <span id="selectedCount">0</span> seats selected
+                </div>
+                <div class="total-price text-gradient fs-3 fw-bold">
+                    ₹<span id="totalPrice">0</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cinema Theater Layout -->
+<div class="cinema-theater-container glass-card p-5 mb-4 rounded-4">
+    <form method="POST" id="seatBookingForm">
+        <!-- Screen Indicator -->
+        <div class="screen-section mb-5">
+            <div class="screen-indicator">
+                <div class="screen-curve"></div>
+                <div class="screen-text">SCREEN</div>
+                <div class="screen-glow"></div>
+            </div>
+        </div>
+
+        <!-- Seat Legend -->
+        <div class="seat-legend d-flex justify-content-center mb-4 flex-wrap gap-4">
+            <div class="legend-item">
+                <span class="seat-demo available"></span>
+                <span class="legend-text">Available</span>
+            </div>
+            <div class="legend-item">
+                <span class="seat-demo selected"></span>
+                <span class="legend-text">Selected</span>
+            </div>
+            <div class="legend-item">
+                <span class="seat-demo booked"></span>
+                <span class="legend-text">Booked</span>
+            </div>
+            <div class="legend-item">
+                <span class="seat-demo premium"></span>
+                <span class="legend-text">Premium (₹300)</span>
+            </div>
+        </div>
+        <!-- Seat Map -->
+        <div class="seat-map-container">
+            <!-- Premium Section -->
+            <div class="seat-section mb-4">
+                <div class="section-label text-center mb-3">
+                    <span class="badge section-badge premium-section">
+                        <i class="fas fa-crown me-1"></i>PREMIUM - ₹300
+                    </span>
+                </div>
+                <div class="seat-rows">
+                    {% set premium_rows = ['A', 'B'] %}
+                    {% for row_letter in premium_rows %}
+                    <div class="seat-row d-flex justify-content-center align-items-center mb-3">
+                        <div class="row-label">{{ row_letter }}</div>
+                        <div class="seats-container d-flex gap-2">
+                            {% for seat_num in range(1, 9) %}
+                                {% set seat_id = row_letter + seat_num|string %}
+                                <div class="seat-wrapper">
+                                    <input type="checkbox" name="seats" id="seat{{ seat_id }}" value="{{ seat_id }}"
+                                        class="seat-checkbox" data-price="300"
+                                        {% if seat_id in booked %}disabled{% endif %}>
+                                    <label class="seat-btn premium {% if seat_id in booked %}booked{% endif %}" 
+                                           for="seat{{ seat_id }}" title="Seat {{ seat_id }} - ₹300">
+                                        <i class="fas fa-couch"></i>
+                                    </label>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <div class="row-label">{{ row_letter }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Regular Section -->
+            <div class="seat-section mb-4">
+                <div class="section-label text-center mb-3">
+                    <span class="badge section-badge regular-section">
+                        <i class="fas fa-chair me-1"></i>REGULAR - ₹200
+                    </span>
+                </div>
+                <div class="seat-rows">
+                    {% set regular_rows = ['C', 'D', 'E', 'F', 'G', 'H'] %}
+                    {% for row_letter in regular_rows %}
+                    <div class="seat-row d-flex justify-content-center align-items-center mb-3">
+                        <div class="row-label">{{ row_letter }}</div>
+                        <div class="seats-container d-flex gap-2">
+                            {% for seat_num in range(1, 11) %}
+                                {% set seat_id = row_letter + seat_num|string %}
+                                <div class="seat-wrapper">
+                                    <input type="checkbox" name="seats" id="seat{{ seat_id }}" value="{{ seat_id }}"
+                                        class="seat-checkbox" data-price="200"
+                                        {% if seat_id in booked %}disabled{% endif %}>
+                                    <label class="seat-btn regular {% if seat_id in booked %}booked{% endif %}" 
+                                           for="seat{{ seat_id }}" title="Seat {{ seat_id }} - ₹200">
+                                        <i class="fas fa-chair"></i>
+                                    </label>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <div class="row-label">{{ row_letter }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="booking-actions text-center mt-5">
+            <button type="submit" class="btn btn-gradient btn-lg px-5 py-3 me-3" id="bookSeatsBtn" disabled>
+                <i class="fas fa-credit-card me-2"></i>Proceed to Payment
+            </button>
+            <a href="{{ url_for('movie_details', movie_id=showtime.movie_id) }}" 
+               class="btn btn-outline-light btn-lg px-5 py-3 glass-btn">
+                <i class="fas fa-arrow-left me-2"></i>Back to Movie
+            </a>
+        </div>
     </form>
 </div>
 <style>
-.cinema-seats {
-    background: #23272b;
-    border-radius: 1rem;
-    padding: 2rem 1rem 1rem 1rem;
-    box-shadow: 0 2px 16px 0 rgba(26,41,128,0.07);
+/* Booking Page Styles */
+.booking-header {
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
 }
-.seat-wrap {
-    margin: 0 5px;
-    display: inline-block;
+
+.booking-detail-badge {
+    background: rgba(255, 215, 0, 0.2) !important;
+    color: var(--cinema-gold) !important;
+    border: 1px solid rgba(255, 215, 0, 0.3);
+    font-weight: 600;
+    padding: 0.5rem 1rem;
 }
+
+.price-summary {
+    text-align: right;
+}
+
+.selected-count {
+    font-size: 1.1rem;
+    margin-bottom: 0.5rem;
+}
+
+/* Cinema Theater Container */
+.cinema-theater-container {
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    position: relative;
+}
+
+/* Screen Section */
+.screen-section {
+    position: relative;
+    padding: 2rem 0;
+}
+
+.screen-indicator {
+    position: relative;
+    margin: 0 auto;
+    width: 80%;
+    max-width: 600px;
+}
+
+.screen-curve {
+    height: 8px;
+    background: var(--cinema-gold-gradient);
+    border-radius: 50px;
+    box-shadow: 0 4px 20px rgba(255, 215, 0, 0.4);
+    position: relative;
+    transform: perspective(100px) rotateX(15deg);
+}
+
+.screen-text {
+    text-align: center;
+    color: var(--cinema-gold);
+    font-weight: 700;
+    font-size: 1.2rem;
+    letter-spacing: 3px;
+    margin-top: 1rem;
+    text-shadow: 0 2px 10px rgba(255, 215, 0, 0.5);
+}
+
+.screen-glow {
+    position: absolute;
+    top: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    height: 40px;
+    background: radial-gradient(ellipse, rgba(255, 215, 0, 0.2) 0%, transparent 70%);
+    animation: screenGlow 3s ease-in-out infinite alternate;
+}
+
+@keyframes screenGlow {
+    0% { opacity: 0.5; }
+    100% { opacity: 1; }
+}
+
+/* Seat Legend */
+.seat-legend {
+    margin-bottom: 2rem;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: rgba(255, 255, 255, 0.8);
+    font-weight: 500;
+}
+
+.seat-demo {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    border: 2px solid;
+}
+
+.seat-demo.available {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+}
+
+.seat-demo.selected {
+    background: var(--cinema-gold-gradient);
+    border-color: var(--cinema-gold);
+    color: var(--cinema-dark);
+}
+
+.seat-demo.booked {
+    background: rgba(100, 100, 100, 0.5);
+    border-color: rgba(100, 100, 100, 0.7);
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.seat-demo.premium {
+    background: var(--cinema-red-gradient);
+    border-color: var(--cinema-red);
+    color: #ffffff;
+}
+
+/* Seat Sections */
+.seat-section {
+    margin-bottom: 3rem;
+}
+
+.section-badge {
+    font-size: 1rem;
+    padding: 0.7rem 1.5rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.premium-section {
+    background: var(--cinema-red-gradient) !important;
+    color: #ffffff !important;
+}
+
+.regular-section {
+    background: rgba(59, 130, 246, 0.3) !important;
+    color: #60a5fa !important;
+    border: 1px solid rgba(59, 130, 246, 0.5);
+}
+
+/* Seat Rows */
+.seat-row {
+    margin-bottom: 1rem;
+    gap: 1rem;
+}
+
+.row-label {
+    width: 30px;
+    text-align: center;
+    color: var(--cinema-gold);
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+
+.seats-container {
+    gap: 0.5rem;
+}
+
+/* Individual Seats */
 .seat-checkbox {
     display: none;
 }
-.seat-label {
-    display: inline-block;
-    width: 38px;
-    height: 38px;
-    line-height: 38px;
-    text-align: center;
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: 1rem;
-    margin-bottom: 0;
-    cursor: pointer;
-    background: #2b3a4a;
-    color: #fff;
-    border: 2px solid #263859;
-    transition: background .18s, color .18s, border .18s, box-shadow .18s;
-    box-shadow: 0 1px 4px 0 rgba(26,41,128,0.08);
-}
-.seat-label:hover:not(.booked) {
-    background: #26d0ce;
-    color: #181818;
-    border-color: #1a2980;
-}
-.seat-checkbox:checked + .seat-label:not(.booked) {
-    background: linear-gradient(90deg, #1a2980 0%, #26d0ce 100%);
-    color: #fff;
-    border-color: #26d0ce;
-    box-shadow: 0 2px 8px 0 rgba(38,208,206,0.13);
-}
-.seat.booked {
-    background: #3a3a3a;
-    color: #bbb;
-    border-color: #444;
-    cursor: not-allowed;
-    text-decoration: line-through;
-    opacity: 0.7;
-}
-.legend {
-    display: inline-flex;
+
+.seat-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: flex;
     align-items: center;
-    font-size: 1rem;
-    color: #bbb;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    border: 2px solid;
+    font-size: 1.2rem;
+    position: relative;
+    overflow: hidden;
 }
-.legend .seat {
-    width: 22px;
-    height: 22px;
-    margin-right: 6px;
-    border-radius: 4px;
-    display: inline-block;
-    border: 2px solid #263859;
-    background: #2b3a4a;
+
+.seat-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.2) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
 }
-.legend .seat.selected {
-    background: linear-gradient(90deg, #1a2980 0%, #26d0ce 100%);
-    border-color: #26d0ce;
+
+.seat-btn:hover::before {
+    opacity: 1;
 }
-.legend .seat.booked {
-    background: #3a3a3a;
-    border-color: #444;
+
+/* Available Seats */
+.seat-btn.regular {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.3);
+    color: #ffffff;
 }
-.legend .seat.available {
-    background: #2b3a4a;
-    border-color: #263859;
+
+.seat-btn.premium {
+    background: rgba(220, 20, 60, 0.2);
+    border-color: rgba(220, 20, 60, 0.5);
+    color: var(--cinema-red);
+}
+
+/* Hover States */
+.seat-btn.regular:hover:not(.booked) {
+    background: rgba(59, 130, 246, 0.3);
+    border-color: #3b82f6;
+    color: #60a5fa;
+    transform: scale(1.1);
+    box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+}
+
+.seat-btn.premium:hover:not(.booked) {
+    background: rgba(220, 20, 60, 0.4);
+    border-color: var(--cinema-red);
+    color: #ffffff;
+    transform: scale(1.1);
+    box-shadow: 0 4px 15px rgba(220, 20, 60, 0.4);
+}
+
+/* Selected Seats */
+.seat-checkbox:checked + .seat-btn.regular:not(.booked) {
+    background: var(--cinema-gold-gradient);
+    border-color: var(--cinema-gold);
+    color: var(--cinema-dark);
+    transform: scale(1.05);
+    box-shadow: 0 6px 20px rgba(255, 215, 0, 0.4);
+}
+
+.seat-checkbox:checked + .seat-btn.premium:not(.booked) {
+    background: var(--cinema-gold-gradient);
+    border-color: var(--cinema-gold);
+    color: var(--cinema-dark);
+    transform: scale(1.05);
+    box-shadow: 0 6px 20px rgba(255, 215, 0, 0.4);
+}
+
+/* Booked Seats */
+.seat-btn.booked {
+    background: rgba(100, 100, 100, 0.3) !important;
+    border-color: rgba(100, 100, 100, 0.5) !important;
+    color: rgba(255, 255, 255, 0.3) !important;
+    cursor: not-allowed !important;
+    opacity: 0.5;
+}
+
+.seat-btn.booked:hover {
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+/* Action Buttons */
+.glass-btn {
+    backdrop-filter: blur(10px);
+    background: rgba(255, 255, 255, 0.1);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    transition: all 0.3s ease;
+}
+
+.glass-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: var(--cinema-gold);
+    transform: translateY(-3px);
+}
+
+#bookSeatsBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none !important;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .seat-btn {
+        width: 35px;
+        height: 35px;
+        font-size: 1rem;
+    }
+    
+    .seats-container {
+        gap: 0.3rem;
+    }
+    
+    .seat-row {
+        gap: 0.5rem;
+    }
+    
+    .booking-actions {
+        flex-direction: column;
+        gap: 1rem;
+    }
+    
+    .booking-actions .btn {
+        width: 100%;
+    }
+}
+
+/* Seat Selection Animation */
+@keyframes seatSelect {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+    100% { transform: scale(1.05); }
+}
+
+.seat-checkbox:checked + .seat-btn {
+    animation: seatSelect 0.3s ease;
 }
 </style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const seatCheckboxes = document.querySelectorAll('.seat-checkbox');
+    const selectedCountElement = document.getElementById('selectedCount');
+    const totalPriceElement = document.getElementById('totalPrice');
+    const bookSeatsBtn = document.getElementById('bookSeatsBtn');
+    
+    let selectedSeats = [];
+    let totalPrice = 0;
+    
+    // Add event listeners to all seat checkboxes
+    seatCheckboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+            updateSeatSelection();
+        });
+    });
+    
+    function updateSeatSelection() {
+        selectedSeats = [];
+        totalPrice = 0;
+        
+        // Get all selected seats
+        seatCheckboxes.forEach(checkbox => {
+            if (checkbox.checked && !checkbox.disabled) {
+                const seatId = checkbox.value;
+                const seatPrice = parseInt(checkbox.dataset.price);
+                selectedSeats.push({
+                    id: seatId,
+                    price: seatPrice
+                });
+                totalPrice += seatPrice;
+            }
+        });
+        
+        // Update UI
+        selectedCountElement.textContent = selectedSeats.length;
+        totalPriceElement.textContent = totalPrice;
+        
+        // Enable/disable book button
+        if (selectedSeats.length > 0) {
+            bookSeatsBtn.disabled = false;
+            bookSeatsBtn.classList.remove('opacity-50');
+        } else {
+            bookSeatsBtn.disabled = true;
+            bookSeatsBtn.classList.add('opacity-50');
+        }
+        
+        // Add visual feedback
+        if (selectedSeats.length > 0) {
+            selectedCountElement.parentElement.classList.add('text-success');
+            totalPriceElement.classList.add('text-warning');
+        } else {
+            selectedCountElement.parentElement.classList.remove('text-success');
+            totalPriceElement.classList.remove('text-warning');
+        }
+    }
+    
+    // Add hover effects for better UX
+    seatCheckboxes.forEach(checkbox => {
+        const seatBtn = checkbox.nextElementSibling;
+        
+        seatBtn.addEventListener('mouseenter', function() {
+            if (!checkbox.disabled && !checkbox.checked) {
+                this.style.transform = 'scale(1.1)';
+            }
+        });
+        
+        seatBtn.addEventListener('mouseleave', function() {
+            if (!checkbox.disabled && !checkbox.checked) {
+                this.style.transform = 'scale(1)';
+            }
+        });
+    });
+    
+    // Form validation
+    document.getElementById('seatBookingForm').addEventListener('submit', function(e) {
+        if (selectedSeats.length === 0) {
+            e.preventDefault();
+            alert('Please select at least one seat before proceeding.');
+            return false;
+        }
+        
+        if (selectedSeats.length > 10) {
+            e.preventDefault();
+            alert('You can select maximum 10 seats at a time.');
+            return false;
+        }
+        
+        // Show loading state
+        bookSeatsBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+        bookSeatsBtn.disabled = true;
+    });
+    
+    // Add seat selection sound effect (optional)
+    function playSeatClickSound() {
+        // You can add a subtle click sound here if desired
+        // const audio = new Audio('/static/sounds/seat-click.mp3');
+        // audio.volume = 0.1;
+        // audio.play().catch(() => {}); // Ignore if sound fails
+    }
+    
+    // Initialize the page
+    updateSeatSelection();
+});
+</script>
 {% endblock %}
